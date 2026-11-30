@@ -2,12 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Настройки сервиса уведомлений.
-
-    Все значения можно переопределить через переменные окружения
-    или через файл .env (см. config.env.example).
-    """
-
+    DATABASE_URL: str | None = None
     SERVICE_NAME: str = "notification-service"
 
     # ---- SMTP (Email) ----
@@ -34,11 +29,7 @@ class Settings(BaseSettings):
     # Если True — не отправляем реально, только пишем в лог (удобно для тестов)
     DRY_RUN: bool = False
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
+    model_config = SettingsConfigDict(env_file="config.env", env_file_encoding="utf-8", extra="ignore",)
 
 
 settings = Settings()
