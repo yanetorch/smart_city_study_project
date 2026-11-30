@@ -51,5 +51,6 @@ async def cancel_reservation(
         "Бронирование отменено",
         f"Бронь №{reservation.id} на парковке отменена. "
         f"Место освобождено.",
+        channels=["push", "email"]
     )
     return reservation

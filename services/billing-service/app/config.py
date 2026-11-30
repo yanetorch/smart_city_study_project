@@ -4,6 +4,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str | None = None
     SERVICE_NAME: str
     SERVICE_API_KEY: str
+    INTERNAL_API_KEY: str
     AUTH_SERVICE_URL: str
 
     SERVICE_REGISTRATION_TOKEN: str = ""

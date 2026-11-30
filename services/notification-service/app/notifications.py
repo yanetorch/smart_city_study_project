@@ -8,13 +8,12 @@ from email.mime.text import MIMEText
 from email.utils import formataddr
 
 from app.config import settings
+from app.database import AsyncSessionLocal
+from app.models import Notification
 
 logger = logging.getLogger(settings.SERVICE_NAME)
 
 
-# ---------------------------------------------------------------------------
-# Базовый интерфейс отправителя
-# ---------------------------------------------------------------------------
 class BaseSender(ABC):
     """Абстрактный отправитель. Один класс = один канал доставки."""
 
@@ -23,9 +22,7 @@ class BaseSender(ABC):
         ...
 
 
-# ---------------------------------------------------------------------------
-# Email
-# ---------------------------------------------------------------------------
+# Email (DRY_RUN, то есть просто вывод в лог)
 class EmailSender(BaseSender):
     async def send(self, recipient: str, subject: str, message: str) -> None:
         if settings.DRY_RUN:
@@ -50,9 +47,7 @@ class EmailSender(BaseSender):
         logger.info("Email sent to %s (subject=%r)", recipient, subject)
 
 
-# ---------------------------------------------------------------------------
-# SMS (заглушка — легко заменить на Twilio / SMSC / провайдера)
-# ---------------------------------------------------------------------------
+# SMS (заглушка)
 class SMSSender(BaseSender):
     async def send(self, recipient: str, subject: str, message: str) -> None:
         if settings.DRY_RUN:
@@ -63,9 +58,7 @@ class SMSSender(BaseSender):
         logger.info("[MOCK] SMS -> %s | %s", recipient, message)
 
 
-# ---------------------------------------------------------------------------
-# Push (заглушка — FCM / APNs)
-# ---------------------------------------------------------------------------
+# Push (заглушка)
 class PushSender(BaseSender):
     async def send(self, recipient: str, subject: str, message: str) -> None:
         if settings.DRY_RUN:
@@ -76,9 +69,7 @@ class PushSender(BaseSender):
         logger.info("[MOCK] PUSH -> %s | %s", recipient, subject)
 
 
-# ---------------------------------------------------------------------------
-# Фабрика отправителей
-# ---------------------------------------------------------------------------
+# фабрика отправителей
 def get_sender(channel: str) -> BaseSender:
     if channel == "email":
         return EmailSender()
@@ -89,9 +80,7 @@ def get_sender(channel: str) -> BaseSender:
     raise ValueError(f"Unsupported channel: {channel}")
 
 
-# ---------------------------------------------------------------------------
-# Резолвер user_id -> контакт (email / телефон)
-# ---------------------------------------------------------------------------
+# резолвер user_id -> контакт (email / телефон)
 async def resolve_contact(user_id: int, channel: str) -> str | None:
     """Получаем email или телефон пользователя из auth-service.
 
@@ -119,37 +108,36 @@ async def resolve_contact(user_id: int, channel: str) -> str | None:
     return None
 
 
-# ---------------------------------------------------------------------------
-# Главная функция — вызывается из BackgroundTasks
-# ---------------------------------------------------------------------------
 async def process_notification(
     user_id: int,
     title: str,
     message: str,
     source: str | None,
-    channel: str,
+    channels: list[str],
     recipient_override: str | None = None,
 ) -> None:
-    """Определить контакт и отправить уведомление по нужному каналу."""
-    recipient = recipient_override or await resolve_contact(user_id, channel)
+    # отправляем в inbox один раз
+    if "push" in channels:
+        async with AsyncSessionLocal() as session:
+            session.add(Notification(
+                user_id=user_id, title=title, message=message, source=source,
+            ))
+            await session.commit()
+        logger.info("Notification stored: user=%s source=%s", user_id, source)
 
-    if not recipient:
-        logger.warning(
-            "Notification skipped: no %s contact for user=%s (source=%s)",
-            channel, user_id, source,
-        )
-        return
+    # доставка по каналам, ошибка одного не мешает другим
+    for channel in channels:
+        try:
+            if channel == "push":
+                continue # inbox уже записан
 
-    sender = get_sender(channel)
-    try:
-        await sender.send(recipient, title, message)
-        logger.info(
-            "Notification delivered: user=%s source=%s channel=%s",
-            user_id, source, channel,
-        )
-    except Exception as e:
-        # Ошибку доставки глушим — это фоновая задача, основной поток не должен падать
-        logger.error(
-            "Delivery failed: user=%s channel=%s error=%s",
-            user_id, channel, e,
-        )
+            recipient = recipient_override or await resolve_contact(user_id, channel)
+            if not recipient:
+                logger.warning("skip %s: no contact for user=%s", channel, user_id)
+                continue
+
+            sender = get_sender(channel)
+            await sender.send(recipient, title, message)
+            logger.info("delivered: user=%s channel=%s", user_id, channel)
+        except Exception as e:
+            logger.error("delivery failed: user=%s channel=%s error=%s", user_id, channel, e)

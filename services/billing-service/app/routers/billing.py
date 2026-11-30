@@ -6,6 +6,7 @@ from ..database import get_db
 from ..models import Invoice, Payment, InvoiceStatus
 from ..schemas import InvoiceOut, PaymentCreate, PaymentOut
 from app.dependencies import CurrentUser, get_current_user
+from app.notifications import send_notification
 
 router = APIRouter()
 
@@ -60,6 +61,15 @@ async def create_payment(
     db.add(new_payment)
     await db.commit()
     await db.refresh(new_payment)
+
+    message = f"Статус заявки №{issue.id} «{issue.title}»: {STATUS_TITLES[new_status]}."
+    await send_notification(
+        current_user.id,
+        "Платеж получен",
+        f"Счет #{invoice.id} на сумму {invoice.amount:.2f} ₽ оплачен.",
+        channels=["push", "email"]
+    )
+
     return new_payment
 
 # по сути, заглушка (по-хорошему должна быть какая-нибудь проверка подписи)

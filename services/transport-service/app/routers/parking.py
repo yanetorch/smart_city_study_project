@@ -147,5 +147,6 @@ async def reserve_spot(
         "Парковка забронирована",
         f"{parking.name}: место забронировано с {start:%d.%m %H:%M} до {end:%d.%m %H:%M} (UTC), "
         f"стоимость {reservation.total_price} руб.",
+        channels=["push", "email"]
     )
     return reservation

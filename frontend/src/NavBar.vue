@@ -19,6 +19,7 @@ function logout() {
     <router-link to="/payments">Платежи</router-link>
     <span class="spacer"></span>
     <template v-if="auth.isAuthenticated">
+      <router-link to="/notifications"> Уведомления </router-link>
       <router-link to="/profile">Профиль</router-link>
       <button @click="logout">Выйти</button>
     </template>
@@ -28,3 +29,10 @@ function logout() {
     </template>
   </nav>
 </template>
+
+<style scoped>
+  .badge {
+    background: #e74c3c; color: #fff; border-radius: 10px;
+    padding: 0 6px; font-size: 0.75rem; margin-left: 4px;
+  }
+</style>

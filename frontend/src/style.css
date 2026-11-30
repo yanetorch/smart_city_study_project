@@ -41,3 +41,8 @@ th, td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #eee; text-align: lef
 th { background: #f0f0f2; }
 .error { color: #c0392b; margin: 0.5rem 0; }
 .card { background: #fff; padding: 1rem; border-radius: 6px; margin-bottom: 1rem; }
+.toast {
+  position: fixed; top: 1rem; right: 1rem; z-index: 9999;
+  background: #2c3e50; color: #fff; padding: 1rem;
+  border-radius: 6px; max-width: 320px; box-shadow: 0 2px 8px rgba(0,0,0,.3);
+}

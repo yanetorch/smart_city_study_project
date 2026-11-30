@@ -129,6 +129,6 @@ async def update_issue_status(
     message = f"Статус заявки №{issue.id} «{issue.title}»: {STATUS_TITLES[new_status]}."
     if data.comment:
         message += f" Комментарий: {data.comment}"
-    await send_notification(issue.user_id, "Статус заявки изменён", message)
+    await send_notification(issue.user_id, "Статус заявки изменён", message, channels=["push", "email"])
 
     return await _get_issue_or_404(db, issue_id)

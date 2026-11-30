@@ -58,6 +58,7 @@ services:
       - NOTIFICATION_SERVICE_URL=http://notification_service:8000
       - ROOT_PATH=/api/transport
       - SERVICE_REGISTRATION_TOKEN=${SERVICE_REGISTRATION_TOKEN}
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
     depends_on:
       transport_db:
         condition: service_healthy
@@ -93,6 +94,7 @@ services:
       - NOTIFICATION_SERVICE_URL=http://notification_service:8000
       - ROOT_PATH=/api/utility
       - SERVICE_REGISTRATION_TOKEN=${SERVICE_REGISTRATION_TOKEN}
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
     depends_on:
       utility_db:
         condition: service_healthy
@@ -122,13 +124,31 @@ services:
       - ./services/notification-service/config.env
     environment:
       - SERVICE_NAME=notification
-      - AUTH_SERVICE_URL=http://auth_service:8000
       - DRY_RUN=true
+      - AUTH_SERVICE_URL=http://auth_service:8000
       - SERVICE_REGISTRATION_TOKEN=${SERVICE_REGISTRATION_TOKEN}
+      - DATABASE_URL=postgresql+asyncpg://admin:123@notification_db:5432/notification
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
     depends_on:
+      notification_db:
+        condition: service_healthy
       auth_service:
         condition: service_started
     restart: unless-stopped
+
+  notification_db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: 123
+      POSTGRES_DB: notification
+    volumes:
+      - notification_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d notification"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
 
 # ---------- 5. Environment ----------
@@ -174,6 +194,7 @@ services:
       - SECRET_KEY=change-me
       - SERVICE_NAME=billing
       - SERVICE_REGISTRATION_TOKEN=${SERVICE_REGISTRATION_TOKEN}
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY}
       - AUTH_SERVICE_URL=http://auth_service:8000
     depends_on:
       billing_db:
@@ -216,6 +237,7 @@ services:
       - utility_service
       - environment_service
       - billing_service
+      - notification_service
       - frontend
 
 volumes:
@@ -225,3 +247,4 @@ volumes:
   frontend_dist:
   environment_data:
   billing_data:
+  notification_data:
