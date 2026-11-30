@@ -55,6 +55,7 @@ class ParkingReservation(Base):
     end_time: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     total_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     status: Mapped[str] = mapped_column(String(20), default="active")  # active / cancelled
+    invoice_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     parking: Mapped[Parking] = relationship(back_populates="reservations")

@@ -61,4 +61,5 @@ class ReservationOut(BaseModel):
     end_time: datetime
     total_price: Decimal
     status: str
+    invoice_id: int | None = None
     created_at: datetime

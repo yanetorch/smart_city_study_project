@@ -1,5 +1,6 @@
 import logging
 import math
+import httpx
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -93,8 +94,6 @@ async def reserve_spot(
     if start < now - timedelta(minutes=5):
         raise HTTPException(400, "Start time is in the past")
 
-    # SELECT ... FOR UPDATE: блокируем строку парковки, чтобы два параллельных
-    # запроса не заняли последнее место одновременно
     if (data.hours is None) == (data.end_time is None):
         raise HTTPException(400, "Specify either hours or end_time")
     if data.end_time is not None:
@@ -107,6 +106,7 @@ async def reserve_spot(
     else:
         hours = data.hours
         end = start + timedelta(hours=hours)
+
     parking = await db.get(Parking, parking_id, with_for_update=True)
     if parking is None:
         raise HTTPException(404, "Parking not found")
@@ -142,11 +142,55 @@ async def reserve_spot(
         "Reservation %s created: user=%s parking=%s car=%s %s - %s",
         reservation.id, user.id, parking_id, reservation.car_number, start, end,
     )
+
+    # создание счёта в billing
+    invoice_id = await _create_invoice(reservation, parking.name, user.id)
+    if invoice_id:
+        reservation.invoice_id = invoice_id
+        await db.commit()
+        await db.refresh(reservation)
+
+    message = (
+        f"{parking.name}: место забронировано с {start:%d.%m %H:%M} до {end:%d.%m %H:%M} (UTC), "
+        f"стоимость {reservation.total_price} руб."
+    )
+    if invoice_id:
+        message += f" Счёт №{invoice_id} выставлен."
     await send_notification(
         user.id,
         "Парковка забронирована",
-        f"{parking.name}: место забронировано с {start:%d.%m %H:%M} до {end:%d.%m %H:%M} (UTC), "
-        f"стоимость {reservation.total_price} руб.",
-        channels=["push", "email"]
+        message,
+        channels=["push", "email"],
     )
     return reservation
+
+
+async def _create_invoice(reservation: ParkingReservation, parking_name: str, user_id: int) -> int | None:
+    """Создать счёт в billing. Возвращает invoice_id или None (billing недоступен/ошибка)."""
+    if not settings.BILLING_SERVICE_URL:
+        return None
+
+    headers = {}
+    if settings.INTERNAL_API_KEY:
+        headers["X-Internal-Api-Key"] = settings.INTERNAL_API_KEY
+
+    payload = {
+        "user_id": user_id,
+        "amount": float(reservation.total_price),
+        "description": f"Бронь №{reservation.id} — {parking_name}",
+        "external_id": f"reservation:{reservation.id}",
+        "source": "transport",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            resp = await client.post(
+                f"{settings.BILLING_SERVICE_URL}/invoices",
+                json=payload,
+                headers=headers,
+            )
+            if resp.status_code in (200, 201):
+                return resp.json().get("id")
+            log.warning("Invoice creation failed: %s %s", resp.status_code, resp.text)
+    except httpx.HTTPError as e:
+        log.warning("Billing service unavailable: %s", e)
+    return None

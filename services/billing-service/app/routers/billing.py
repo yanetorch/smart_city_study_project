@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Header
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
 from ..models import Invoice, Payment, InvoiceStatus
-from ..schemas import InvoiceOut, PaymentCreate, PaymentOut
+from ..schemas import InvoiceOut, PaymentCreate, PaymentOut, InvoiceCreate
+from ..config import settings
 from app.dependencies import CurrentUser, get_current_user
 from app.notifications import send_notification
 
@@ -62,7 +63,6 @@ async def create_payment(
     await db.commit()
     await db.refresh(new_payment)
 
-    message = f"Статус заявки №{issue.id} «{issue.title}»: {STATUS_TITLES[new_status]}."
     await send_notification(
         current_user.id,
         "Платеж получен",
@@ -82,3 +82,32 @@ async def payment_webhook(invoice_id: int, db: AsyncSession = Depends(get_db)):
     invoice.status = InvoiceStatus.PAID.value
     await db.commit()
     return {"message": "Статус счета обновлен через webhook"}
+
+@router.post("/invoices", response_model=InvoiceOut, status_code=201)
+async def create_invoice(
+    data: InvoiceCreate,
+    db: AsyncSession = Depends(get_db),
+    x_internal_api_key: str | None = Header(None, alias="X-Internal-Api-Key"),
+):
+    if settings.INTERNAL_API_KEY and x_internal_api_key != settings.INTERNAL_API_KEY:
+        raise HTTPException(403, "Invalid internal API key")
+
+    # идемпотентность по external_id
+    if data.external_id:
+        existing = await db.scalar(
+            select(Invoice).where(Invoice.external_id == data.external_id)
+        )
+        if existing:
+            return existing
+
+    invoice = Invoice(
+        user_id=data.user_id,
+        amount=data.amount,
+        status=InvoiceStatus.PENDING.value,
+        external_id=data.external_id,
+        source=data.source,
+    )
+    db.add(invoice)
+    await db.commit()
+    await db.refresh(invoice)
+    return invoice

@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     SERVICE_API_KEY: str
     INTERNAL_API_KEY: str
     AUTH_SERVICE_URL: str
+    NOTIFICATION_SERVICE_URL: str
 
     SERVICE_REGISTRATION_TOKEN: str = ""
 

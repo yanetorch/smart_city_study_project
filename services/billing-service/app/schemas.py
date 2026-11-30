@@ -25,3 +25,10 @@ class PaymentOut(BaseModel):
     amount: float
     status: str
     created_at: datetime
+
+class InvoiceCreate(BaseModel):
+    user_id: int
+    amount: float = Field(gt=0)
+    description: str | None = None
+    external_id: str | None = None
+    source: str | None = None

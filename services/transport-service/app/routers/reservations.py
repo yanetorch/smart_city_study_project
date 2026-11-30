@@ -31,6 +31,7 @@ async def my_reservations(user: CurrentUser = Depends(get_current_user), db: Asy
             user_id=res.user_id, car_number=res.car_number,
             start_time=res.start_time, end_time=res.end_time,
             total_price=res.total_price, status=res.status, created_at=res.created_at,
+            invoice_id=res.invoice_id,
         )
         for res, name in rows
     ]

@@ -38,9 +38,12 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    if (!currentUserId.value) {
-      await auth.loadUser()
-      if (!currentUserId.value) throw new Error('Не удалось определить пользователя')
+    if (!auth.user) {
+      await auth.loadUser() // догрузить профиль
+    }
+    const userId = auth.user?.id
+    if (!userId) {
+      throw new Error('Не удалось определить пользователя')
     }
     const { data } = await api.get(`/billing/accounts/${currentUserId.value}/invoices`)
     invoices.value = data

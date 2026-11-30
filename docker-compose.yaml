@@ -56,6 +56,7 @@ services:
       - SERVICE_NAME=transport
       - AUTH_SERVICE_URL=http://auth_service:8000
       - NOTIFICATION_SERVICE_URL=http://notification_service:8000
+      - BILLING_SERVICE_URL=http://billing_service:8000
       - ROOT_PATH=/api/transport
       - SERVICE_REGISTRATION_TOKEN=${SERVICE_REGISTRATION_TOKEN}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
@@ -63,6 +64,8 @@ services:
       transport_db:
         condition: service_healthy
       auth_service:
+        condition: service_started
+      billing_service:
         condition: service_started
 
   transport_db:
@@ -120,6 +123,8 @@ services:
   notification_service:
     build:
       context: ./services/notification-service
+    # ports:
+    #   - "8004:8000" # без nginx
     env_file:
       - ./services/notification-service/config.env
     environment:
@@ -155,6 +160,8 @@ services:
   environment_service:
     build:
       context: ./services/environment-service
+    # ports:
+    #   - "8005:8000" # без nginx
     env_file:
       - ./services/environment-service/config.env
     environment:
@@ -187,6 +194,8 @@ services:
   billing_service:
     build:
       context: ./services/billing-service
+    # ports:
+    #   - "8006:8000" # без nginx
     env_file:
       - ./services/billing-service/config.env
     environment:

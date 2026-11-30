@@ -1,8 +1,9 @@
 import { reactive } from 'vue'
+import api from './api'
 
 export const auth = reactive({
   token: localStorage.getItem('token') || null,
-  user: null,
+  user: JSON.parse(localStorage.getItem('user') || 'null'),
 
   setToken(token) {
     this.token = token
@@ -27,6 +28,7 @@ export const auth = reactive({
       localStorage.setItem('user', JSON.stringify(data))
     } catch (e) {
       if (e.response?.status === 401) this.logout()
+      else console.error('loadUser failed', e)
     }
   },
 })

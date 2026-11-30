@@ -16,6 +16,8 @@ class Invoice(Base):
     amount = Column(Float, nullable=False)
     status = Column(String, default=InvoiceStatus.PENDING.value)
     created_at = Column(DateTime, default=datetime.utcnow)
+    external_id = Column(String, index=True, nullable=True) # id брони
+    source = Column(String, nullable=True)
 
 
 class Payment(Base):
