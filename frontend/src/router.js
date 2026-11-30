@@ -3,6 +3,7 @@ import { auth } from './store'
 
 const routes = [
   { path: '/', redirect: '/profile' },
+  { path: '/me', redirect: '/profile' },
   { path: '/login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
   { path: '/register', component: () => import('./views/RegisterView.vue'), meta: { public: true } },
   { path: '/profile', component: () => import('./views/ProfileView.vue') },
