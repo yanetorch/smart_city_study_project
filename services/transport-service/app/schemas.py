@@ -54,6 +54,7 @@ class ReservationOut(BaseModel):
 
     id: int
     parking_id: int
+    parking_name: str | None = None
     user_id: int
     car_number: str
     start_time: datetime

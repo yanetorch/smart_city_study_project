@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.dependencies import CurrentUser, get_current_user
-from app.models import ParkingReservation
+from app.models import Parking, ParkingReservation
 from app.schemas import ReservationOut
 
 log = logging.getLogger(settings.SERVICE_NAME)
@@ -19,11 +19,21 @@ router = APIRouter(prefix="/reservations", tags=["reservations"])
 async def my_reservations(user: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Брони текущего пользователя."""
     result = await db.execute(
-        select(ParkingReservation)
-        .where(ParkingReservation.user_id == user.id)
+        select(ParkingReservation, Parking.name)
+        .join(Parking, Parking.id == ParkingReservation.parking_id)
+        .where(ParkingReservation.user_id == user.id, ParkingReservation.status != "cancelled")
         .order_by(ParkingReservation.start_time.desc())
     )
-    return result.scalars().all()
+    rows = result.all()
+    return [
+        ReservationOut(
+            id=res.id, parking_id=res.parking_id, parking_name=name,
+            user_id=res.user_id, car_number=res.car_number,
+            start_time=res.start_time, end_time=res.end_time,
+            total_price=res.total_price, status=res.status, created_at=res.created_at,
+        )
+        for res, name in rows
+    ]
 
 
 @router.post("/{reservation_id}/cancel", response_model=ReservationOut)
