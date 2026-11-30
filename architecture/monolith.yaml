@@ -1,0 +1,52 @@
+services:
+  utility_service: !reset null
+  notification_service: !reset null
+  notification_db: !reset null
+  utility_db: !reset null
+  monolith:
+    build: ./smart-city-monolith
+    environment:
+      DATABASE_URL: postgresql+asyncpg://admin:123@monolith_db:5432/city
+      AUTH_SERVICE_URL: http://auth_service:8000
+      SERVICE_NAME: notification
+      SERVICE_API_KEY: ${CITY_NOTIFICATION_KEY:-demo-notification-key}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      SERVICE_REGISTRATION_TOKEN: ${SERVICE_REGISTRATION_TOKEN}
+      DRY_RUN: "true"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks:
+      default:
+        aliases: [utility_service, notification_service]
+    depends_on:
+      monolith_db:
+        condition: service_healthy
+      auth_service:
+        condition: service_started
+  monolith_db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: 123
+      POSTGRES_DB: city
+    volumes:
+      - mono_data:/var/lib/postgresql/data
+      - ./smart-city-monolith/sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U admin -d city"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  nginx:
+    ports: !override ["127.0.0.1:${CITY_MONO_PORT:-8190}:80"]
+    depends_on: !override
+      auth_service: {condition: service_started}
+      transport_service: {condition: service_started}
+      environment_service: {condition: service_started}
+      billing_service: {condition: service_started}
+      monolith: {condition: service_healthy}
+volumes:
+  mono_data:

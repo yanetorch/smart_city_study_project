@@ -1,0 +1,7 @@
+architecture,run,requests,mean_ms,rps,p95_ms,stack_MiB
+microservices,1,200,604.68,16.47,987.87,588.29
+monolith,1,200,251.28,39.29,416.97,546.31
+monolith,2,200,324.83,30.63,666.05,550.04
+microservices,2,200,478.2,20.77,807.45,600.77
+microservices,3,200,418.23,23.83,673.43,602.37
+monolith,3,200,415.1,23.9,612.71,551.87

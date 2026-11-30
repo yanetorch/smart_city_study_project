@@ -1,0 +1,34 @@
+services:
+  frontend: !reset null
+  auth_service:
+    env_file: !override [./services/auth-service/config.env.example]
+    environment:
+      SERVICE_API_KEY: ${CITY_AUTH_KEY:-demo-auth-key}
+  transport_service:
+    env_file: !override [./services/transport-service/config.env.example]
+    environment:
+      SERVICE_API_KEY: ${CITY_TRANSPORT_KEY:-demo-transport-key}
+  billing_service:
+    env_file: !override [./services/billing-service/config.env.example]
+    environment:
+      SERVICE_API_KEY: ${CITY_BILLING_KEY:-demo-billing-key}
+      NOTIFICATION_SERVICE_URL: http://notification_service:8000
+  environment_service:
+    env_file: !override [./services/environment-service/config.env.example]
+    environment:
+      SERVICE_API_KEY: ${CITY_ENVIRONMENT_KEY:-demo-environment-key}
+  notification_service:
+    env_file: !override [./services/notification-service/config.env.example]
+    environment:
+      SERVICE_API_KEY: ${CITY_NOTIFICATION_KEY:-demo-notification-key}
+  utility_service:
+    env_file: !override [./services/utility-service/config.env.example]
+    environment:
+      SERVICE_API_KEY: ${CITY_UTILITY_KEY:-demo-utility-key}
+  nginx:
+    image: ${COMPOSE_PROJECT_NAME}-web
+    build:
+      context: ./frontend
+      dockerfile: dockerfile
+    ports: !override ["127.0.0.1:${CITY_PORT:-8191}:80"]
+    depends_on: !override [auth_service, transport_service, utility_service, environment_service, billing_service, notification_service]

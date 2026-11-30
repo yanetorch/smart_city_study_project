@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+mode=$1
+shift
+case "$mode" in
+  mono) set -- -f architecture/monolith.yaml "$@" ;;
+  micro) ;;
+  *) echo "Usage: architecture/stand mono|micro <compose command>" >&2; exit 2 ;;
+esac
+export SERVICE_REGISTRATION_TOKEN="${SERVICE_REGISTRATION_TOKEN:-demo-local-registration}"
+export INTERNAL_API_KEY="${INTERNAL_API_KEY:-demo-local-internal}"
+exec docker compose -p "citystudy-$mode" -f docker-compose.yaml -f architecture/demo.yaml "$@"
