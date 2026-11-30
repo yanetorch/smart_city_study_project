@@ -1,0 +1,40 @@
+services:
+  utility_service: !reset null
+  notification_service: !reset null
+  utility_db: !reset null
+  monolith:
+    build: ./smart-city-monolith
+    environment:
+      DATABASE_URL: postgresql+asyncpg://admin:123@monolith_db:5432/city
+      AUTH_SERVICE_URL: http://auth_service:8000
+      INTERNAL_API_KEY: ${NOTIFICATION_KEY:-local-study-notification}
+      SERVICE_API_KEY: ${CONTACT_KEY:-local-study-contact}
+      SMTP_HOST: mailbox
+      SMTP_PORT: 1025
+      SMTP_START_TLS: "false"
+    networks:
+      default:
+        aliases: [utility_service, notification_service]
+    depends_on:
+      monolith_db:
+        condition: service_healthy
+      mailbox:
+        condition: service_started
+  monolith_db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: 123
+      POSTGRES_DB: city
+    volumes:
+      - mono_data:/var/lib/postgresql/data
+      - ./smart-city-monolith/sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d city"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  nginx:
+    depends_on: !override [auth_service, transport_service, environment_service, billing_service, monolith]
+volumes:
+  mono_data:

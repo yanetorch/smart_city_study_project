@@ -1,0 +1,18 @@
+{
+  "microservices": {
+    "http": 201,
+    "id": 611,
+    "status": "new",
+    "history": 1,
+    "read": 200,
+    "failed_delta": 1
+  },
+  "monolith": {
+    "http": 201,
+    "id": 612,
+    "status": "new",
+    "history": 1,
+    "read": 200,
+    "failed_delta": 1
+  }
+}
