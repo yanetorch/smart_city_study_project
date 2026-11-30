@@ -26,5 +26,4 @@ async def send_notification(user_id: int, title: str, message: str, channels: li
             )
     except httpx.HTTPError as e:
         # уведомление — не критично, не валим основной поток
-        import logging
         log.warning("Notification failed: %s", e)
