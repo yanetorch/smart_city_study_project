@@ -21,7 +21,8 @@ async def seed_service_key(session: AsyncSession):
         session.add(service_api_key)
         await session.commit()
     else:
-        print('Api_key for service ' + settings.SERVICE_NAME + " already exists") 
+        existing.key_hash = hash_api_key(settings.SERVICE_API_KEY)
+        await session.commit()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -40,3 +41,5 @@ app = FastAPI(title="Identity & Auth Service", lifespan=lifespan)
 
 app.include_router(auth.router)
 app.include_router(users.router)
+
+app.include_router(users.internal)

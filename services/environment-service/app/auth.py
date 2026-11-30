@@ -1,28 +1,51 @@
+import logging
+
+import httpx
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import JWTError, jwt
-from .config import settings
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel
 
-security = HTTPBearer()
+from app.config import settings
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    token = credentials.credentials
-    try:
-        # Расшифровываем токен, используя общий SECRET_KEY
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        username: str = payload.get("sub") # Предполагаем, что auth_service кладет id в "sub"
-        if username is None:
-            raise HTTPException(status_code=401, detail="Неверный токен")
-        return {"username": username}
-    except JWTError:
+log = logging.getLogger(settings.SERVICE_NAME)
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+class CurrentUser(BaseModel):
+    id: int
+    username: str
+
+
+async def get_current_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> CurrentUser:
+    if creds is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Не удалось проверить подлинность",
+            detail="Not authenticated",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-# Зависимость для внутренних запросов между сервисами (например, webhook)
-def verify_internal_api_key(x_api_key: str | None = None):
-    if not x_api_key or x_api_key != settings.SERVICE_API_KEY:
-        raise HTTPException(status_code=403, detail="Доступ запрещен: неверный ключ сервиса")
-    return True
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            resp = await client.get(
+                f"{settings.AUTH_SERVICE_URL}/users/me",
+                headers={"Authorization": f"Bearer {creds.credentials}"},
+            )
+    except httpx.HTTPError as e:
+        log.error("Auth service unavailable: %s", e)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Auth service unavailable")
+
+    if resp.status_code == 401:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if resp.status_code != 200:
+        log.error("Unexpected answer from auth service: %s %s", resp.status_code, resp.text)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Bad response from auth service")
+
+    data = resp.json()
+    return CurrentUser(id=data["id"], username=data["username"])

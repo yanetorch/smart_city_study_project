@@ -1,5 +1,7 @@
 import logging
 import uuid
+import sqlite3
+from contextlib import closing
 from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, status
@@ -25,6 +27,11 @@ async def lifespan(app: FastAPI):
             "Starting %s (auth: DISABLED — INTERNAL_API_KEY not set, dry_run=%s)",
             settings.SERVICE_NAME, settings.DRY_RUN,
         )
+    with closing(sqlite3.connect(settings.NOTIFICATION_DB)) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS notifications (
+            id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT NOT NULL,
+            message TEXT NOT NULL, status TEXT NOT NULL)""")
+        db.execute("UPDATE notifications SET status='interrupted' WHERE status='queued'")
     yield
     logger.info("Stopping %s", settings.SERVICE_NAME)
 
@@ -72,8 +79,11 @@ async def send_notification(
 
     # 2. Ставим в фон
     task_id = str(uuid.uuid4())
+    with closing(sqlite3.connect(settings.NOTIFICATION_DB)) as db, db:
+        db.execute("INSERT INTO notifications VALUES (?, ?, ?, ?, 'queued')",
+                   (task_id, payload.user_id, payload.title, payload.message))
     background_tasks.add_task(
-        process_notification,
+        deliver, task_id,
         user_id=payload.user_id,
         title=payload.title,
         message=payload.message,
@@ -87,3 +97,8 @@ async def send_notification(
         task_id, payload.user_id, payload.channel.value, payload.source,
     )
     return NotificationResponse(status="queued", task_id=task_id)
+
+async def deliver(task_id: str, **notification):
+    result = await process_notification(**notification)
+    with closing(sqlite3.connect(settings.NOTIFICATION_DB)) as db, db:
+        db.execute("UPDATE notifications SET status=? WHERE id=?", (result, task_id))

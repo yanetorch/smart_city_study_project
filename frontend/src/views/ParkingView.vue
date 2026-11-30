@@ -51,6 +51,7 @@ async function submitReserve() {
       end_time: new Date(form.value.end_time).toISOString(),
     })
     reserving.value = null
+    await load()
   } catch (e) {
     formError.value = e.response?.data?.detail || e.message
   } finally {

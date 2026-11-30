@@ -14,10 +14,13 @@ services:
       - "8000"
     # ports:
     #   - "8001:8000" # без nginx
-    env_file:
-      - ./services/auth-service/config.env
     environment:
       # в конфиге @localhost, а для докера @auth_db
+      - SECRET_KEY=${JWT_SECRET:-local-study-jwt-signing-key-please-change}
+      - ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30
+      - SERVICE_NAME=default
+      - SERVICE_API_KEY=${CONTACT_KEY:-local-study-contact}
       - DATABASE_URL=postgresql+asyncpg://admin:123@auth_db:5432/identifyandauth
     depends_on:
       auth_db:
@@ -50,6 +53,7 @@ services:
     environment:
       - DATABASE_URL=postgresql+asyncpg://admin:123@transport_db:5432/transport
       - AUTH_SERVICE_URL=http://auth_service:8000
+      - INTERNAL_API_KEY=${NOTIFICATION_KEY:-local-study-notification}
       - NOTIFICATION_SERVICE_URL=http://notification_service:8000
       - ROOT_PATH=/api/transport
     depends_on:
@@ -79,6 +83,7 @@ services:
     environment:
       - DATABASE_URL=postgresql+asyncpg://admin:123@utility_db:5432/utility
       - AUTH_SERVICE_URL=http://auth_service:8000
+      - INTERNAL_API_KEY=${NOTIFICATION_KEY:-local-study-notification}
       - NOTIFICATION_SERVICE_URL=http://notification_service:8000
       - ROOT_PATH=/api/utility
     depends_on:
@@ -106,11 +111,19 @@ services:
       context: ./services/notification-service
     environment:
       SERVICE_NAME: notification-service
-      DRY_RUN: "true"
+      DRY_RUN: "false"
+      SMTP_HOST: mailbox
+      SMTP_PORT: 1025
+      SMTP_START_TLS: "false"
+      NOTIFICATION_DB: /data/notifications.db
       AUTH_SERVICE_URL: http://auth_service:8000
-      SERVICE_API_KEY: 9unjXDAUDVI9uPp6GVyEGGmE2eLFo_6VdKVesoi3TWih6jfkPLN3Z9d73OAZnhU7
+      SERVICE_API_KEY: ${CONTACT_KEY:-local-study-contact}
+      INTERNAL_API_KEY: ${NOTIFICATION_KEY:-local-study-notification}
+    volumes:
+      - notification_data:/data
     depends_on:
       - auth_service
+      - mailbox
     restart: unless-stopped
 
 
@@ -120,7 +133,7 @@ services:
       context: ./services/environment-service
     environment:
       - DATABASE_URL=postgresql+asyncpg://admin:123@environment_db:5432/environment
-      - SECRET_KEY=change-me
+      - AUTH_SERVICE_URL=http://auth_service:8000
       - SERVICE_NAME=environment-service
     depends_on:
       environment_db:
@@ -146,9 +159,9 @@ services:
       context: ./services/billing-service
     environment:
       - DATABASE_URL=postgresql+asyncpg://admin:123@billing_db:5432/billing
-      - SECRET_KEY=change-me
+      - AUTH_SERVICE_URL=http://auth_service:8000
       - SERVICE_NAME=billing-service
-      - SERVICE_API_KEY=change-me
+      - SERVICE_API_KEY=${PAYMENT_KEY:-local-study-payment}
     depends_on:
       billing_db:
         condition: service_healthy
@@ -168,16 +181,15 @@ services:
       retries: 20
 
 
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: frontend
-    volumes:
-      - frontend_dist:/usr/share/nginx/html
+  mailbox:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "127.0.0.1:8025:8025"
 
   nginx:
-    image: nginx:alpine
+    build:
+      context: ./frontend
+      dockerfile: dockerfile
     ports:
       - "8088:80"
     volumes:
@@ -186,12 +198,14 @@ services:
       - auth_service
       - transport_service
       - utility_service
-      - frontend
+      - environment_service
+      - billing_service
+
 
 volumes:
   auth_data:
   transport_data:
   utility_data:
-  frontend_dist:
+  notification_data:
   environment_data:
   billing_data:

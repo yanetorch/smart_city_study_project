@@ -14,7 +14,7 @@ async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
 
 @router.get("/{user_id}", response_model=UserPublic)
-async def get_user(user_id: int, db: AsyncSession = Depends(get_db),_: User = Depends(get_current_user)):
+async def get_user(user_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
@@ -29,3 +29,12 @@ async def list_users(db: AsyncSession = Depends(get_db), _: ServiceApiKey = Depe
     users = result.scalars().all()
 
     return users
+
+internal = APIRouter(prefix="/internal")
+
+@internal.get("/users/{user_id}/contact", dependencies=[Depends(verify_service_key)])
+async def contact(user_id: int, db: AsyncSession = Depends(get_db)):
+    user = await db.get(User, user_id)
+    if user is None:
+        raise HTTPException(404, "User not found")
+    return {"email": user.email}

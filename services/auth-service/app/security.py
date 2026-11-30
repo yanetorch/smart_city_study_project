@@ -8,7 +8,7 @@ def hash_password(password : str) -> str:
     return bcrypt.hashpw(bytes(password, encoding="utf-8"), bcrypt.gensalt(rounds=12)).decode("utf-8")
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return bcrypt.checkpw(bytes(plain, encoding="utf-8"), bytes(hashed, encoding="utf-8"))
+    return len(plain.encode()) <= 72 and bcrypt.checkpw(bytes(plain, encoding="utf-8"), bytes(hashed, encoding="utf-8"))
 
 def create_token(subject: str) -> str:
     exp = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)

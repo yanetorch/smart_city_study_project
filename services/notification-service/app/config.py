@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     SERVICE_NAME: str = "notification-service"
 
     # ---- SMTP (Email) ----
+    NOTIFICATION_DB: str = "notifications.db"
+    SMTP_START_TLS: bool = True
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
     SMTP_USER: str = "your_email@gmail.com"

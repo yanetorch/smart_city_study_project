@@ -111,9 +111,8 @@ async def reserve_spot(
     if parking is None:
         raise HTTPException(404, "Parking not found")
 
-    overlapping = await db.scalar(
-        select(func.count())
-        .select_from(ParkingReservation)
+    overlapping = await db.execute(
+        select(ParkingReservation.start_time, ParkingReservation.end_time)
         .where(
             ParkingReservation.parking_id == parking_id,
             ParkingReservation.status == "active",
@@ -121,7 +120,15 @@ async def reserve_spot(
             ParkingReservation.end_time > start,
         )
     )
-    if overlapping >= parking.total_spots:
+    events = []
+    for booked_start, booked_end in overlapping:
+        events.append((max(start, booked_start), 1))
+        events.append((min(end, booked_end), -1))
+    busy = peak = 0
+    for _, change in sorted(events):
+        busy += change
+        peak = max(peak, busy)
+    if peak >= parking.total_spots:
         log.info("Reservation rejected: parking %s is full for %s - %s", parking_id, start, end)
         raise HTTPException(409, "No free spots for the selected time")
 

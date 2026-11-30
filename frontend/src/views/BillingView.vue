@@ -1,33 +1,41 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { onMounted, ref } from 'vue'
 import api from '../api'
 
 const invoices = ref([])
-const loading = ref(true)
+const busy = ref(false)
 const error = ref('')
+let userId
 
-const creating = ref(false)
-const form = ref({ title: '', description: '', address: '', category: 'water' })
-const formError = ref('')
-const submitting = ref(false)
+async function refresh() {
+  if (!userId) userId = (await api.get('/auth/users/me')).data.id
+  invoices.value = (await api.get(`/billing/accounts/${userId}/invoices`)).data
+}
 
-// async function load() {
-//   loading.value = true
-//   error.value = ''
-//   try {
-//     const { data } = await api.get('')
-//     issues.value = data
-//   } catch (e) {
-//     error.value = e.response?.data?.detail || e.message
-//   } finally {
-//     loading.value = false
-//   }
-// }
-
-onMounted(load)
+async function update(invoice) {
+  busy.value = true
+  error.value = ''
+  try {
+    if (invoice) await api.post('/billing/payments', { invoice_id: invoice.id, amount: invoice.amount })
+    await refresh()
+  } catch (e) {
+    error.value = e.response?.data?.detail || e.message
+  } finally {
+    busy.value = false
+  }
+}
+onMounted(() => update())
 </script>
-
 <template>
-  <div class="card">
-  </div>
+  <section class="card">
+    <h1>Счета и платежи</h1>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="busy">Обработка…</p>
+    <p v-else-if="!error && !invoices.length">Счетов пока нет.</p>
+    <p v-for="invoice in invoices" :key="invoice.id">
+      Счёт №{{ invoice.id }} · {{ Number(invoice.amount).toFixed(2) }} ₽
+      <span v-if="invoice.status === 'paid'"> · Оплачен</span>
+      <button v-else :disabled="busy" @click="update(invoice)">Оплатить</button>
+    </p>
+  </section>
 </template>

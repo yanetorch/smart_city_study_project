@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     DATABASE_URL: str
-    SECRET_KEY: str  # Должен совпадать с тем, что в auth_service!
+    AUTH_SERVICE_URL: str = "http://auth_service:8000"
     ALGORITHM: str = "HS256"
     SERVICE_NAME: str
 

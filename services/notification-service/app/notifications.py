@@ -42,9 +42,9 @@ class EmailSender(BaseSender):
             msg,
             hostname=settings.SMTP_HOST,
             port=settings.SMTP_PORT,
-            username=settings.SMTP_USER,
-            password=settings.SMTP_PASSWORD,
-            start_tls=True,
+            username=settings.SMTP_USER if settings.SMTP_START_TLS else None,
+            password=settings.SMTP_PASSWORD if settings.SMTP_START_TLS else None,
+            start_tls=settings.SMTP_START_TLS,
             timeout=10,
         )
         logger.info("Email sent to %s (subject=%r)", recipient, subject)
@@ -101,7 +101,7 @@ async def resolve_contact(user_id: int, channel: str) -> str | None:
     try:
         async with httpx.AsyncClient(timeout=settings.AUTH_TIMEOUT_SECONDS) as client:
             resp = await client.get(
-                f"{settings.AUTH_SERVICE_URL}/users/{user_id}",
+                f"{settings.AUTH_SERVICE_URL}/internal/users/{user_id}/contact",
                 headers={"X-API-Key": settings.SERVICE_API_KEY},
             )
             resp.raise_for_status()
@@ -129,7 +129,7 @@ async def process_notification(
     source: str | None,
     channel: str,
     recipient_override: str | None = None,
-) -> None:
+) -> str:
     """Определить контакт и отправить уведомление по нужному каналу."""
     recipient = recipient_override or await resolve_contact(user_id, channel)
 
@@ -138,7 +138,7 @@ async def process_notification(
             "Notification skipped: no %s contact for user=%s (source=%s)",
             channel, user_id, source,
         )
-        return
+        return "failed"
 
     sender = get_sender(channel)
     try:
@@ -147,9 +147,11 @@ async def process_notification(
             "Notification delivered: user=%s source=%s channel=%s",
             user_id, source, channel,
         )
+        return "simulated" if settings.DRY_RUN or channel != "email" else "sent"
     except Exception as e:
         # Ошибку доставки глушим — это фоновая задача, основной поток не должен падать
         logger.error(
             "Delivery failed: user=%s channel=%s error=%s",
             user_id, channel, e,
         )
+        return "failed"

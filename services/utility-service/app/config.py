@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     SERVICE_NAME: str = "utility"
 
     AUTH_SERVICE_URL: str = "http://localhost:8001"
+    INTERNAL_API_KEY: str = ""
     NOTIFICATION_SERVICE_URL: str = ""
 
     ROOT_PATH: str = ""

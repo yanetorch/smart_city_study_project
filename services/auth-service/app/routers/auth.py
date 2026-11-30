@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
@@ -9,7 +10,7 @@ from app.schemas import LoginRequest, Token, UserCreate, UserPrivate
 from app.security import create_token, hash_password, verify_password
 
 # убрал префикс /auth, так как конфилктует с фронт
-router = APIRouter(tags=["auth"])
+router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/register", response_model=UserPrivate, status_code=status.HTTP_201_CREATED)
 async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
@@ -22,6 +23,9 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
 
     if existing is not None:
         raise HTTPException(409, "Username or email already taken")
+
+    if len(data.password.encode()) > 72:
+        raise HTTPException(422, "Password exceeds 72 UTF-8 bytes")
 
     user = User(
         username=data.username,
@@ -37,6 +41,7 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
         await db.rollback()
         raise HTTPException(409, "Username or email already taken")
 
+    logging.getLogger("uvicorn.error").info("Registered user %s", user.id)
     return user
 
 
@@ -48,4 +53,5 @@ async def login(data: LoginRequest, db: AsyncSession = Depends(get_db)):
     if not user or not verify_password(data.password, user.hashed_password):
         raise HTTPException(401, "Invalid credentials") 
 
+    logging.getLogger("uvicorn.error").info("Login succeeded for user %s", user.id)
     return Token(access_token = create_token(user.username))
