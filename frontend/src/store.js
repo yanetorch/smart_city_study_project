@@ -25,8 +25,8 @@ export const auth = reactive({
       const { data } = await api.get('/auth/users/me')
       this.user = data
       localStorage.setItem('user', JSON.stringify(data))
-    } catch {
-      this.logout()
+    } catch (e) {
+      if (e.response?.status === 401) this.logout()
     }
   },
 })

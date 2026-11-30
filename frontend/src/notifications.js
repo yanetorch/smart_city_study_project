@@ -12,9 +12,8 @@ async function poll() {
   if (polling) return
   polling = true
   try {
-    const { data } = await api.get('/notification/notifications', {
-      params: { since: lastId },
-    })
+    const { data } = await api.get('/notification/notifications', { params: { since: lastId } })
+    if (!Array.isArray(data)) return   // 304/пусто - пропускаем тик
 
     // защита от повторного push
     const fresh = data.filter((n) => n.id > lastId)
